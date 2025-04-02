@@ -1,0 +1,17 @@
+import numpy as np
+
+def simulate_probability(n_samples=1000000):
+    # Generate n_samples from an exponential distribution with mean 1 (λ = 1)
+    exp_samples = np.random.exponential(scale=1, size=n_samples)
+
+    # Generate n_samples from a uniform distribution in [0,5]
+    uniform_samples = np.random.uniform(0, 5, size=n_samples)
+
+    # Compute the probability that exp_sample > uniform_sample
+    probability = np.mean(exp_samples > uniform_samples)
+
+    return probability
+
+if __name__ == "__main__":
+    prob = simulate_probability()
+    print(f"Estimated Probability: {prob:.5f}")
