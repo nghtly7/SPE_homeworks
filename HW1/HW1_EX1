@@ -20,7 +20,7 @@ distributions = [
 n = int(1e6)
 
 # Initializations
-extractions = np.zeros(n)
+samples = np.zeros(n)
 labels = np.zeros(n, dtype=int)
 
 
@@ -35,15 +35,15 @@ for i in range(n):
     std_dev = np.sqrt(dist_params["var"])
     
     # Generate a sample from the chosen Gaussian
-    extractions[i] = np.random.normal(mean, std_dev)
+    samples[i] = np.random.normal(mean, std_dev)
 
 
 # Calculate the samples mean and variance
-extractions_mean = np.mean(extractions)
-extractions_var = np.var(extractions)
+samples_mean = np.mean(samples)
+samples_var = np.var(samples)
 
-print(f"Samples mean: {extractions_mean:.6f}")
-print(f"Samples variance: {extractions_var:.6f}")
+print(f"Samples mean: {samples_mean:.6f}")
+print(f"Samples variance: {samples_var:.6f}")
 
 
 
