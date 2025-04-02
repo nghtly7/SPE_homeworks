@@ -1,0 +1,49 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+np.random.seed(42) # Reproducibility
+
+
+# Support random variable to choose the Gaussian from
+distribution_index = [1, 2, 3, 4] # Possibile indexes of the Gaussians
+probabilities = [0.15, 0.25, 0.35, 0.25] # Probability vector of each index
+
+# Define the parameters for the four Gaussian distributions
+distributions = [
+    {"mean": -2, "var": 2},  # Gaussian 1
+    {"mean": 4, "var": 1},   # Gaussian 2
+    {"mean": 10, "var": 3},  # Gaussian 3
+    {"mean": 15, "var": 2}   # Gaussian 4
+]
+
+n = int(1e6)
+
+# Initializations
+extractions = np.zeros(n)
+labels = np.zeros(n, dtype=int)
+
+
+for i in range(n):
+    # Choose which distribution to extract from
+    chosen_distribution = np.random.choice(distribution_index, p=probabilities)
+    labels[i] = chosen_distribution
+    
+    # Get parameters for the chosen distribution
+    dist_params = distributions[chosen_distribution-1]  # Adjust index (1-based to 0-based)
+    mean = dist_params["mean"]
+    std_dev = np.sqrt(dist_params["var"])
+    
+    # Generate a sample from the chosen Gaussian
+    extractions[i] = np.random.normal(mean, std_dev)
+
+
+# Calculate the samples mean and variance
+extractions_mean = np.mean(extractions)
+extractions_var = np.var(extractions)
+
+print(f"Samples mean: {extractions_mean:.6f}")
+print(f"Samples variance: {extractions_var:.6f}")
+
+
+
