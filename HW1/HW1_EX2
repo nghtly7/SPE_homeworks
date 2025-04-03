@@ -17,6 +17,10 @@ if __name__ == "__main__":
     prob, exp_samples, uniform_samples = simulate_probability()
     print(f"Estimated Probability: {prob:.5f}")
 
+    # Print the maximum value generated in exp_samples
+    max_exp_value = np.max(exp_samples)
+    print(f"Maximum value in exp_samples: {max_exp_value:.5f}")
+
 
     # Plot histograms of the two distributions
     plt.figure(figsize=(10,5))
