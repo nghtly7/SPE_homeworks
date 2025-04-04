@@ -2,19 +2,15 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
-np.random.seed(42) # Reproducibility
+np.random.seed(377) # Reproducibility, change for a different experiment
 
 
-# Support random variable to choose the Gaussian from
-distribution_index = [1, 2, 3, 4] # Possibile indexes of the Gaussians
-probabilities = [0.15, 0.25, 0.35, 0.25] # Probability vector of each index
-
-# Define the parameters for the four Gaussian distributions
+# Define the Gaussian distributions with their probabilities and indices
 distributions = [
-    {"mean": -2, "var": 2},  # Gaussian 1
-    {"mean": 4, "var": 1},   # Gaussian 2
-    {"mean": 10, "var": 3},  # Gaussian 3
-    {"mean": 15, "var": 2}   # Gaussian 4
+    {"index": 1, "prob": 0.15, "mean": -2, "var": 2},  # Gaussian 1
+    {"index": 2, "prob": 0.25, "mean": 4, "var": 1},   # Gaussian 2
+    {"index": 3, "prob": 0.35, "mean": 10, "var": 3},  # Gaussian 3
+    {"index": 4, "prob": 0.25, "mean": 15, "var": 2}   # Gaussian 4
 ]
 
 n = int(1e6)
@@ -23,22 +19,24 @@ n = int(1e6)
 samples = np.zeros(n)
 labels = np.zeros(n, dtype=int)
 
+# Extract indices and probabilities for the random choice
+indices = [dist["index"] for dist in distributions]
+probs = [dist["prob"] for dist in distributions]
 
 for i in range(n):
-    # Choose which distribution to extract from
-    chosen_distribution = np.random.choice(distribution_index, p=probabilities)
-    labels[i] = chosen_distribution
     
-    # Get parameters for the chosen distribution
-    dist_params = distributions[chosen_distribution-1]  # Adjust index (1-based to 0-based)
+    chosen_distribution = np.random.choice(indices, p=probs)
+    labels[i] = chosen_distribution # Keep track of which distribution each sample came from
+    
+    # Find the distribution parameters by matching the chosen index
+    dist_params = distributions[chosen_distribution-1]  # Adjust index (Python work with 0-based indices)
     mean = dist_params["mean"]
     std_dev = np.sqrt(dist_params["var"])
     
-    # Generate a sample from the chosen Gaussian
     samples[i] = np.random.normal(mean, std_dev)
 
 
-# Calculate the samples mean and variance
+# Compute the samples mean and variance
 samples_mean = np.mean(samples)
 samples_var = np.var(samples)
 
@@ -46,4 +44,15 @@ print(f"Samples mean: {samples_mean:.6f}")
 print(f"Samples variance: {samples_var:.6f}")
 
 
+# Compute the theoretical mean with the conditional mean formula 
+# E(X) = E(E(X|Y))
+theoretical_mean = sum((dist["mean"] * dist["prob"]) for dist in distributions) 
+print(f"Theoretical mean: {theoretical_mean:.6f}")
 
+# Compute the theoretical variance with the conditional variance formula
+# Var(X) = E(Var(X|Y)) + Var(E(X|Y))
+a = sum((dist["var"] * dist["prob"]) for dist in distributions)  # E(Var(X|Y))
+b = sum(((dist["mean"] - theoretical_mean)**2 * dist["prob"]) for dist in distributions)  # Var(E(X|Y))
+
+theoretical_var = a + b
+print(f"Theoretical variance: {theoretical_var:.6f}")
