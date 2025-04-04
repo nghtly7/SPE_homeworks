@@ -1,3 +1,6 @@
+# Davide Martini [257016]
+# Giulio Spaliviero [258789]
+
 import numpy as np
 import matplotlib.pyplot as plt
 
