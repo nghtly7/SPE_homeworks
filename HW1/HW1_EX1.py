@@ -4,7 +4,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-np.random.seed(123) # Reproducibility, change for a different experiment
+np.random.seed(123) # Reproducibility, change for a different random realization
 
 # Definition of the Gaussian distributions in a vector 
 distributions = [
