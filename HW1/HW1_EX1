@@ -52,8 +52,8 @@ print(f"Theoretical mean: {theoretical_mean:.6f}")
 
 # Compute the theoretical variance with the conditional variance formula
 # Var(X) = E(Var(X|Y)) + Var(E(X|Y))
-a = sum((dist["var"] * dist["prob"]) for dist in distributions)  # E(Var(X|Y))
-b = sum(((dist["mean"] - theoretical_mean)**2 * dist["prob"]) for dist in distributions)  # Var(E(X|Y))
+a = sum((dist["var"] * dist["prob"]) for dist in distributions) # E(Var(X|Y))
+b = sum(((dist["mean"] - theoretical_mean)**2 * dist["prob"]) for dist in distributions) # Var(E(X|Y))
 
 theoretical_var = a + b
 print(f"Theoretical variance: {theoretical_var:.6f}")
