@@ -16,8 +16,6 @@ distributions = [
 
 n = int(1e6)
 
-# Initializations
-samples = np.zeros(n)
 
 #  Definition of indices and probabilities vectors of the 
 indices = []
@@ -29,13 +27,15 @@ for dist in distributions:
     probs.append(dist["prob"])
 
 
-# Extraction of the samples
+# Extraction of the n samples
+samples = np.zeros(n) # Initialization as a vector of dimension n full of zeros
+
 for i in range(n):
     chosen_distribution = np.random.choice(indices, p=probs)
     dist_params = distributions[chosen_distribution-1]  # Adjust index (Python work with 0-based indices)
     mean = dist_params["mean"]
     std_dev = np.sqrt(dist_params["var"])
-    samples[i] = np.random.normal(mean, std_dev)
+    samples[i] = np.random.normal(mean, std_dev) # Numpy function for extracting one sample from a Gaussian ditribution with parameters in arguments    
 
 
 # Compute the samples mean and variance
