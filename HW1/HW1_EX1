@@ -39,9 +39,9 @@ for i in range(n):
 
 # Compute the samples mean and variance
 samples_mean = np.mean(samples)
-samples_var = np.var(samples)
-
 print(f"Samples mean: {samples_mean:.6f}")
+
+samples_var = np.var(samples)
 print(f"Samples variance: {samples_var:.6f}")
 
 
