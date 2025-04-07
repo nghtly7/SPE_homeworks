@@ -16,7 +16,6 @@ distributions = [
 
 n = int(1e6)
 
-
 #  Definition of indices and probabilities vectors of the 
 indices = []
 for dist in distributions:
