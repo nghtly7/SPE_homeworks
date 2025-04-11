@@ -4,7 +4,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-np.random.seed(53) # Reproducibility, change for a different random realization
+np.random.seed(54) # Reproducibility, change for a different random realization
 
 n = int(1e6)
 
