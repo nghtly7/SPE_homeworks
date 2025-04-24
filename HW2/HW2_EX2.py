@@ -119,7 +119,7 @@ def calculate_ci_normal(data, confidence=0.95):
     return mean - h, mean + h
 
 # Function to calculate confidence interval for the median
-def calculate_ci_median(data, confidence=0.95):
+def ci_median(data, confidence=0.95):
     n = len(data)
     sorted_data = np.sort(data)
     alpha = 1 - confidence
@@ -128,7 +128,7 @@ def calculate_ci_median(data, confidence=0.95):
     return sorted_data[j], sorted_data[k-1]
 
 # Function to calculate confidence interval for a quantile
-def calculate_ci_quantile(data, q=0.9, confidence=0.95):
+def ci_quantile(data, q=0.9, confidence=0.95):
     n = len(data)
     sorted_data = np.sort(data)
     alpha = 1 - confidence
