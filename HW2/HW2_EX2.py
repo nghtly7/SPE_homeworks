@@ -104,9 +104,7 @@ plt.plot([-3, 3], [-3, 3], 'r--')
 plt.title('Q-Q Plot')
 plt.xlabel('Theoretical Quantiles')
 plt.ylabel('Sample Quantiles')
-
 plt.tight_layout()
-plt.savefig('/Users/davide/Desktop/Simulation Performance Evaluation/SPE_Project_uniTN/HW2/pdf_comparison.png')
 plt.show()
 
 # 3. Confidence intervals for the first 200 samples
@@ -206,6 +204,5 @@ plt.ylabel('Mean Value')
 plt.title('95% Confidence Intervals for 100 Subsets')
 plt.legend()
 plt.grid(True, alpha=0.3)
-plt.savefig('/Users/davide/Desktop/Simulation Performance Evaluation/SPE_Project_uniTN/HW2/confidence_intervals.png')
 plt.show()
 
