@@ -22,30 +22,34 @@ for i in range(len(axis)):
     pdf_plot[i] = pdf(axis[i])
 
 M = np.max(pdf_plot)
-print(f"The maximum value of the pdf is {M}")
+#print(f"\nM = {M}\n")
 
 # Rejection Method Algorithm with g(x) uniform on [-3, 3]
-n = int(1e6)
+#n = int(1e6) # 1 million to plot the histogram
+n = int(20000) # for the exercise 
+
 samples = np.zeros(n)
 c = M*6
 
 for i in range(n):
-        candidate = np.random.uniform(-3, 3)
-        u = np.random.uniform(0, 1)
-        if u <= (6/c)*pdf(candidate):
-            samples[i] = candidate
-        else:
-            i -= 1
+        flag = bool(False)
+        while flag == False:
+            candidate = np.random.uniform(-3, 3)
+            u = np.random.uniform(0, 1)
+            if u <= (6/c)*pdf(candidate):
+                samples[i] = candidate
+                flag = True
 
-# Plot the theoretical pdf and the samples histogram 
+
+# Plot the theoretical pdf and the samples histogram (for this remember to set the n to 1e6)
 plt.figure(figsize=(12, 7))
 plt.plot(axis, pdf_plot, 'r-', linewidth=2, label='$f(x) = \\frac{1}{A} x^2 \\sin^2(\\pi x)$')
-plt.hist(samples, bins=50, density=True, alpha=0.7, color='blue', label='Histogram')
-plt.title('Probability Density Function')
+plt.hist(samples, bins=100, density=True, alpha=0.7, color='blue', label='Histogram')
 plt.xlabel('x')
 plt.ylabel('f(x)')
 plt.grid(True, alpha=0.3)
 plt.legend()
 plt.show()
+
 
 
