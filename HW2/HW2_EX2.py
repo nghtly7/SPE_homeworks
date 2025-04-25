@@ -113,7 +113,7 @@ true_mean = 0
 
 count = int(0)
 for i in range(100):
-    subset = samples[200*i:200*(i+1)] # Start index included, end index 200 excluded (0-199, 200-399, ...)
+    subset = samples[200*i:200*(i+1)] # Start index included, end index excluded (0-199, 200-399, ...)
     interval_mean_subset = mean_ci(subset, 0.95)
     if true_mean >= interval_mean_subset[0] and true_mean <= interval_mean_subset[1]:
         count += 1
