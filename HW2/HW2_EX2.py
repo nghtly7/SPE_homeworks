@@ -102,7 +102,7 @@ bootstrap_interval_median = bootstrap_ci(first_200, "median", 1000, 0.95)
 interval_09quantile = quantile_ci(first_200, 0.9, 0.95)
 bootstrap_interval_09quantile = bootstrap_ci(first_200, "0.9-quantile", 1000, 0.95)
 
-print("\nStatistic of the first 200 variates extracted from X")
+print("\nStatistic of the first 200 variates extracted from the distribution")
 print(f"Mean: {np.mean(first_200):.4f}, 95% CI: [{interval_mean[0]:.4f}, {interval_mean[1]:.4f}], 95% CI with bootstrap: [{bootstrap_interval_mean[0]:.4f}, {bootstrap_interval_mean[1]:.4f}]")
 print(f"Median: {np.median(first_200):.4f}, 95% CI: [{interval_median[0]:.4f}, {interval_median[1]:.4f}], 95% CI with bootstrap: [{bootstrap_interval_median[0]:.4f}, {bootstrap_interval_median[1]:.4f}]")
 print(f"0.9-Quantile: {np.quantile(first_200, 0.9):.4f}, 95% CI: [{interval_09quantile[0]:.4f}, {interval_09quantile[1]:.4f}], 95% CI with bootstrap: [{bootstrap_interval_09quantile[0]:.4f}, {bootstrap_interval_09quantile[1]:.4f}]")
@@ -118,4 +118,4 @@ for i in range(100):
     if true_mean >= interval_mean_subset[0] and true_mean <= interval_mean_subset[1]:
         count += 1
     
-print(f"\nIntervals (with confidence 95%) that contains the true mean of the distriubtion: {count} out of 100 total subsets.")
+print(f"\nIntervals (with confidence 95%) that contains the true mean of the distriubtion: {count} out of 100 total subsets (disjointed and of cardinality 200).")
