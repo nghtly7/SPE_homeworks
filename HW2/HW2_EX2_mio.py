@@ -33,13 +33,13 @@ samples = np.zeros(n)
 c = M*6
 
 for i in range(n):
-        flag = bool(False)
-        while flag == False:
+        accepted = bool(False)
+        while accepted == False:
             candidate = np.random.uniform(-3, 3)
             u = np.random.uniform(0, 1)
             if u <= (6/c)*pdf(candidate):
                 samples[i] = candidate
-                flag = True
+                accepted = True
 
 
 # Plot the theoretical pdf and the samples histogram (for this remember to set the n to 1e6)
@@ -52,30 +52,37 @@ plt.grid(True, alpha=0.3)
 plt.legend()
 plt.show()
 
+
 # Mean, median, 0.9 quantile and 95% CI
 
 # Traditional formula for the CI of the mean
 def mean_ci(data, confidence):
     n_data = len(data)
     mean = np.mean(data)
-    nu = st.norm.ppf((1-confidence)/2)
+    nu = st.norm.ppf((1+confidence)/2)
     semi_interval = nu * np.std(data) / np.sqrt(n_data)
     return mean - semi_interval, mean + semi_interval
 
-# Traditional formula for the CI of the mean
-def median_ci(data, confidence):
+# Traditional formula for the CI of the q-quantile
+def quantile_ci(data, q, confidence):
     n_data = len(data)
-    sorted_data = np.sort(data)
-    nu = st.norm.ppf((1-confidence)/2)
-    j = int(np.floor(n_data*confidence-nu*np.sqrt(n_data*confidence*(1-confidence))))
-    k = int(np.ceil(n_data*confidence-nu*np.sqrt(n_data*confidence*(1-confidence)))+1)
-    return sorted_data[j], sorted_data[k-1]
+    order_statistic = np.sort(data)
+    nu = st.norm.ppf((1+confidence)/2)
+    j = int(np.floor(n_data*q-nu*np.sqrt(n_data*q*(1-q))))
+    k = int(np.ceil(n_data*q-nu*np.sqrt(n_data*q*(1-q)))+1)
+    return order_statistic[j], order_statistic[k]
 
 
+first_200 = samples[:200]
 
+interval_mean = mean_ci(first_200, 0.95)
+interval_median = quantile_ci(first_200, 0.5, 0.95)
+interval_09quantile = quantile_ci(first_200, 0.9, 0.95)
 
-
-first_200 = samples[:200] 
+print("\nConfidence Intervals with theoretical formulas")
+print(f"Mean: {np.mean(first_200):.4f}, 95% CI: [{interval_mean[0]:.4f}, {interval_mean[1]:.4f}]")
+print(f"Median: {np.median(first_200):.4f}, 95% CI: [{interval_median[0]:.4f}, {interval_median[1]:.4f}]")
+print(f"0.9-Quantile: {np.quantile(first_200, 0.9):.4f}, 95% CI: [{interval_09quantile[0]:.4f}, {interval_09quantile[1]:.4f}]")
 
 
 
