@@ -5,12 +5,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import stats as st
 
-np.random.seed(62) # Reproducibility, change for a different random realization
+np.random.seed(78) # Reproducibility, change for a different random realization
 
 # Theoretical pdf
 A = 8.8480182 # Constant
 
-def pdf(x): # x should be a float
+def pdf(x): # x must be a float
     if x < -3 or x > 3:
             return 0
     else:
@@ -60,17 +60,17 @@ plt.show()
 def mean_ci(dataset, confidence):
     n_set = len(dataset)
     mean = np.mean(dataset)
-    nu = st.norm.ppf((1+confidence)/2)
-    semi_interval = nu * np.std(dataset) / np.sqrt(n_set)
+    eta = st.norm.ppf((1+confidence)/2)
+    semi_interval = eta * np.std(dataset) / np.sqrt(n_set)
     return mean - semi_interval, mean + semi_interval
 
 # Traditional formula for the CI of the q-quantile (q=0.5 -> median)
 def quantile_ci(dataset, q, confidence):
     n_set = len(dataset)
     order_statistic = np.sort(dataset)
-    nu = st.norm.ppf((1+confidence)/2)
-    j = int(np.floor(n_set*q-nu*np.sqrt(n_set*q*(1-q))))
-    k = int(np.ceil(n_set*q+nu*np.sqrt(n_set*q*(1-q)))+1)
+    eta = st.norm.ppf((1+confidence)/2)
+    j = int(np.floor(n_set*q-eta*np.sqrt(n_set*q*(1-q))))
+    k = int(np.ceil(n_set*q+eta*np.sqrt(n_set*q*(1-q)))+1)
     return order_statistic[j], order_statistic[k]
 
 # Bootstrap formula for the CI of any statistic (implemented mean, median, 0.9-quantile)
@@ -88,7 +88,7 @@ def bootstrap_ci(dataset, statistic, r0, confidence): # r0 is algorithm accuracy
         else:
             print("Error: statistic not recognized")
             return "Error"
-        h = int((1-confidence)*R/2) # Example: with confidence 90%, i set h = 5% of R
+    h = int((1-confidence)*R/2) # Example: with confidence 90%, i set h = 5% of R
     statistic_vector = np.sort(statistic_vector)
     return statistic_vector[h], statistic_vector[R-h]
 
@@ -96,11 +96,11 @@ def bootstrap_ci(dataset, statistic, r0, confidence): # r0 is algorithm accuracy
 first_200 = samples[0:200] 
 
 interval_mean = mean_ci(first_200, 0.95)
-bootstrap_interval_mean = bootstrap_ci(first_200, "mean", 1000, 0.95)
+bootstrap_interval_mean = bootstrap_ci(first_200, "mean", 25, 0.95)
 interval_median = quantile_ci(first_200, 0.5, 0.95)
-bootstrap_interval_median = bootstrap_ci(first_200, "median", 1000, 0.95)
+bootstrap_interval_median = bootstrap_ci(first_200, "median", 25, 0.95)
 interval_09quantile = quantile_ci(first_200, 0.9, 0.95)
-bootstrap_interval_09quantile = bootstrap_ci(first_200, "0.9-quantile", 1000, 0.95)
+bootstrap_interval_09quantile = bootstrap_ci(first_200, "0.9-quantile", 25, 0.95)
 
 print("\nStatistic of the first 200 variates extracted from the distribution")
 print(f"Mean: {np.mean(first_200):.4f}, 95% CI: [{interval_mean[0]:.4f}, {interval_mean[1]:.4f}], 95% CI with bootstrap: [{bootstrap_interval_mean[0]:.4f}, {bootstrap_interval_mean[1]:.4f}]")
@@ -118,4 +118,4 @@ for i in range(100):
     if true_mean >= interval_mean_subset[0] and true_mean <= interval_mean_subset[1]:
         count += 1
     
-print(f"\nIntervals (with confidence 95%) that contains the true mean of the distriubtion: {count} out of 100 total subsets (disjointed and of cardinality 200).")
+print(f"\nIntervals (with confidence 95%) that contains the true mean of the distribution: {count} out of 100 total subsets (disjointed and of cardinality 200).")
