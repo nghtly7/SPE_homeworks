@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 # Set random seed for reproducibility
-np.random.seed(42)
+np.random.seed(653)
 
 # Parameters
 lambda_rate = 10  # Rate parameter for Poisson process
@@ -67,39 +67,15 @@ flat_arrivals_m2 = np.concatenate([arr for arr in arrivalsList_m2 if len(arr) > 
 normalized_arrivals_m1 = flat_arrivals_m1 / T
 normalized_arrivals_m2 = flat_arrivals_m2 / T
 
-# Create figure for plotting
-plt.figure(figsize=(15, 10))
+plt.figure(figsize=(10,6))
 
-# Plot 1: Histogram of inter-arrival times from Method 1
-plt.subplot(2, 2, 1)
-plt.hist(interarrivalsList_m1, bins=50, density=True, alpha=0.7, label='Method 1 Inter-arrivals')
-x = np.linspace(0, max(interarrivalsList_m1), 1000)
-plt.plot(x, lambda_rate * np.exp(-lambda_rate * x), 'r-', label='Exponential PDF')
-plt.title('Inter-arrival Times Distribution (Method 1)')
-plt.xlabel('Inter-arrival Time')
+plt.hist(interarrivalsList_m1, bins=100, density=True, alpha=0.6, color='blue', label='Inter-arrivals (Method 1)')
+plt.hist(normalized_arrivals_m1, bins=100, density=True, alpha=0.6, color='orange', label='Arrivals (Method 2)')
+plt.title('Inter-arrival Time Distribution (Method 1) vs Arrival Time Distribution (Method 2)')
+plt.xlabel('Time')
 plt.ylabel('Density')
 plt.legend()
-
-# Plot 2: Histogram of arrival times from Method 2
-plt.subplot(2, 2, 2)
-plt.hist(normalized_arrivals_m2, bins=50, density=True, alpha=0.7, label='Method 2 Arrivals')
-plt.plot([0, 1], [1, 1], 'r-', label='Uniform PDF')
-plt.title('Arrival Times Distribution (Method 2)')
-plt.xlabel('Normalized Arrival Time (t/T)')
-plt.ylabel('Density')
-plt.legend()
-
-# Plot 3: Q-Q plot for Method 1 inter-arrivals vs Exponential
-plt.subplot(2, 2, 3)
-stats.probplot(interarrivalsList_m1, dist=stats.expon, sparams=(1/lambda_rate,), plot=plt)
-plt.title('Q-Q Plot: Method 1 Inter-arrivals vs Exponential')
-
-# Plot 4: Q-Q plot for Method 2 arrivals vs Uniform
-plt.subplot(2, 2, 4)
-stats.probplot(normalized_arrivals_m2, dist=stats.uniform, plot=plt)
-plt.title('Q-Q Plot: Method 2 Arrivals vs Uniform')
-
-plt.tight_layout()
+plt.grid(True)
 plt.show()
 
 # Statistical tests
