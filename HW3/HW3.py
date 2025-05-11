@@ -12,7 +12,7 @@ np.random.seed(34) # Reproducibility, change for a different random realization
 time = []
 measurements = []
 
-file = open('/Users/davide/Desktop/Simulation Performance Evaluation/SPE_Project_uniTN/HW3/data_ex1_wt.csv', 'r')
+file = open('/Users/davide/Desktop/Simulation Performance Evaluation/SPE_Project_uniTN/HW3/data_ex1_wt.csv', 'r') # Modify this line with your local data file directory
 csv_reader = csv.reader(file)
 
 for row in csv_reader:
