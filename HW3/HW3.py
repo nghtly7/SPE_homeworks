@@ -70,6 +70,8 @@ plt.xlabel('m')
 plt.ylabel('MSE')
 plt.grid(visible=True)
 plt.show(block=False)
+# By inspecting the plot, powers up to 4 is also ok
+
 
 m = 5 
 b, trend, residual, mse = least_squares_polynomial_fit(time, measurements, m)
@@ -175,8 +177,7 @@ def BIC_method_MOG(dataset, max_components):
     
 optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10)
 
-print(f"\nOptimal number of Gaussian components chosen by the BIC method: {optimal_n_components}")
-print(f"BIC values for each number of Gaussian components: {bic_values}")
+print(f"\nOptimal number of Gaussian components by the BIC method: {optimal_n_components}")
 
 plt.figure(figsize=(12, 7))
 plt.plot(range(1, len(bic_values) + 1), bic_values, 'o-')
