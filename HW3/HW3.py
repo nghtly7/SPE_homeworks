@@ -60,7 +60,7 @@ degrees = range(1, 10)
 mse_values = []
 
 for m in degrees:
-    *_, mse = least_squares_polynomial_fit(time, measurements, m) # For now return only the residuals, i.e. the sum of squared residuals of the least squares polynomial fit
+    _, _, _, mse = least_squares_polynomial_fit(time, measurements, m) # For now return only the residuals, i.e. the sum of squared residuals of the least squares polynomial fit
     mse_values.append(mse) # Mean squared error for the polynomial fit of the trend with degree m
 
 
