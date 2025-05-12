@@ -44,7 +44,7 @@ def least_squares_polynomial_fit(x, y, m):
             A_matrix[i, j] = x[i] ** j 
 
     # Solve the normal equations: b = (A^T A)^-1 A^T y  
-    b = np.linalg.inv(A_matrix.T @ A_matrix) @ (A_matrix.T @ y)
+    b = (np.linalg.inv(A_matrix.T @ A_matrix)) @ (A_matrix.T @ y)
 
     # Compute other values to return
     trend = A_matrix @ b
