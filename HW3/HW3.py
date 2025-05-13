@@ -38,7 +38,7 @@ def least_squares_polynomial_fit(x, y, m):
     n = len(x)
 
     # Vandermonde's matrix
-    A_matrix = np.zeros((n, m + 1))
+    A_matrix = np.zeros((n, m + 1)) # m is max degree, but we start from f_0(x) = 1, so we have a basis of m+1 functions (polynomial)
     for i in range(n):
         for j in range(m + 1):
             A_matrix[i, j] = x[i] ** j 
