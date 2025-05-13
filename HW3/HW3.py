@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from scipy import stats as st
 import csv
 
-np.random.seed(34) # Reproducibility, change for a different random realization
+np.random.seed(76) # Reproducibility, change for a different random realization
 
 # Load the data
 time = []
@@ -131,16 +131,16 @@ def expectation_maximization_MOG_fit(dataset, n_gaussians, max_iterations, conve
             variances[i] = np.sum(posterior_probabilities[:, i] * (dataset - means[i]) ** 2) / np.sum(posterior_probabilities[:, i]) 
 
         # Log-likelihood convergence 
-        log_likelihood_current = np.sum(np.log(np.sum([priors[i] * st.norm.pdf(dataset, means[i], np.sqrt(variances[i])) for i in range(n_gaussians)], axis=0)))
+        log_likelihood_current = np.sum(np.log(np.sum([priors[i] * st.norm.pdf(dataset, means[i], np.sqrt(variances[i])) for i in range(n_gaussians)], axis=0))) # Explicit formula on report
         if np.abs(log_likelihood_current - log_likelihood_previous) < convergence_factor:
             break
         log_likelihood_previous = log_likelihood_current
 
-    return priors, means, variances, iter, log_likelihood_current # The last parameter returned is the maximized log likelihood
+    return priors, means, variances, iter, log_likelihood_current # The last parameter returned is the MAXIMIZED log likelihood
 
 
 n_components = 3
-weights, means, variances, iter, _= expectation_maximization_MOG_fit(detrended_data, n_components, 2000, 1e-6)
+weights, means, variances, iter, _ = expectation_maximization_MOG_fit(detrended_data, n_components, 2000, 1e-6)
 
 print(f"\nMixture of Gaussians parameters estimated with the EM algorithm ({iter} iterations):")
 for i in range(n_components):
@@ -156,7 +156,7 @@ for i in range(n_components):
 plt.figure(figsize=(12, 7))
 plt.hist(detrended_data, bins=100, density=True)
 for i in range(n_components):
-    plt.plot(axis, weights[i] * st.norm.pdf(axis,means[i],np.sqrt(variances[i])), label=f'Gaussian component {i+1}: μ={means[i]:.3f}, σ²={variances[i]:.3f}') 
+    plt.plot(axis, weights[i] * st.norm.pdf(axis,means[i],np.sqrt(variances[i])), label=f'Gaussian component {i+1}: μ={means[i]:.3f}, σ²={variances[i]:.3f}') # Plot the components already weighted
 plt.plot(axis, MOG_pdf, 'k-', linewidth=2, label='MoG pdf')
 plt.xlabel('x (Detrended data)')
 plt.ylabel('f(x)')
@@ -170,12 +170,13 @@ def BIC_method_MOG(dataset, max_components):
     bic_values = []
     for n_components in range(1, max_components + 1):
         _, _, _, _, log_likelihood = expectation_maximization_MOG_fit(dataset, n_components, 1000, 1e-6)
-        k = n_components * 2 + (n_components - 1) # Number of parameters of the MOG, 3 for each gaussian component (weight, mean, variance)
+        k = n_components * 2 + (n_components - 1) # Number of parameters of the MOG, 2 for each gaussian component (mean, variance) plus (n_components - 1) for the priors (the last can be otained by the others)
         bic = (-2 * log_likelihood) + (k * np.log(len(dataset)))
         bic_values.append(bic)
-    return np.argmin(bic_values) + 1, bic_values 
+    optimal_n_components = np.argmin(bic_values) + 1
+    return optimal_n_components, bic_values 
     
-optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10)
+optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10) # Check only up to 10 (execute time already of ~ 1 min, going to 15 or 20 slows the script very much)
 
 print(f"\nOptimal number of Gaussian components by the BIC method: {optimal_n_components}")
 
