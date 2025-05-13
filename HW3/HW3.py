@@ -34,7 +34,7 @@ plt.show(block=False)
 
 # Trend estimation to the least squared error with a polynomial function
 
-def least_squares_polynomial_fit(x, y, m):
+def least_squares_polynomial_fit(x, y, m): # Notation of the slides, in the report we slightly change the notation
     n = len(x)
 
     # Vandermonde's matrix
@@ -80,12 +80,13 @@ plt.figure(figsize=(10, 6))
 plt.scatter(time, measurements, alpha=0.5, label='Data')
 plt.plot(time, trend, 'r-', linewidth=2, label=f'Polynomial fit of the trend (m={m})')
 plt.xlabel('t [s]')
-plt.ylabel('x (Measurement data)')
+plt.ylabel('x (Measurements data)')
 plt.grid(visible=True)
 plt.legend()
 plt.show(block=False)
 
 # Detrended data
+
 detrended_data = measurements - trend
 
 plt.figure(figsize=(10, 6))
