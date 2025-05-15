@@ -34,7 +34,7 @@ plt.show(block=False)
 
 # Trend estimation to the least squared error with a polynomial function
 
-def least_squares_polynomial_fit(x, y, m): # Notation of the slides, in the report we slightly change the notation
+def least_squares_polynomial_fit(x, y, m): # Notation of the slides, in the report we slightly change the notation 
     n = len(x)
 
     # Vandermonde's matrix
@@ -177,7 +177,7 @@ def BIC_method_MOG(dataset, max_components):
     optimal_n_components = np.argmin(bic_values) + 1
     return optimal_n_components, bic_values 
     
-optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10) # Check only up to 10 (execute time already of ~ 1-2 minutes, going to 15 or 20 slows the script very much)
+optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10) # Check only up to 10 (execute time already of ~2 minutes, going to 15 or 20 slows the script very much)
 
 print(f"\nOptimal number of Gaussian components by the BIC method: {optimal_n_components}")
 
