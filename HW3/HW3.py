@@ -44,7 +44,7 @@ def least_squares_polynomial_fit(x, y, m): # Notation of the slides, in the repo
             A_matrix[i, j] = x[i] ** j 
 
     # Solve the normal equations: b = (A^T A)^-1 A^T y  
-    b = (np.linalg.inv(A_matrix.T @ A_matrix)) @ (A_matrix.T @ y)
+    b = (np.linalg.inv(A_matrix.T @ A_matrix)) @ (A_matrix.T @ y) 
 
     # Compute other values to return
     trend = A_matrix @ b
@@ -73,7 +73,7 @@ plt.show(block=False)
 # By inspecting the plot, powers up to 4 is also ok
 
 
-m = 5 
+m = 5
 b, trend, residual, mse = least_squares_polynomial_fit(time, measurements, m)
 
 plt.figure(figsize=(10, 6))
@@ -102,7 +102,7 @@ def expectation_maximization_MOG_fit(dataset, n_gaussians, max_iterations, conve
     n = len(dataset)
     priors = np.ones(n_gaussians) / n_gaussians # Initial assumption of equiprobability for the 3 Gaussians
     means = np.random.choice(dataset, size=n_gaussians, replace=False) # Place each gaussian centered in a random sample of the dataset
-    variances = np.ones(n_gaussians) * np.var(dataset) # Initializie variance of each gaussian as the variance of the dataset
+    variances = np.ones(n_gaussians) * np.var(dataset) # Initialize variance of each gaussian as the variance of the dataset
     
     log_likelihood_previous = 0
     iter = 0
@@ -170,20 +170,20 @@ plt.show(block=False)
 def BIC_method_MOG(dataset, max_components):
     bic_values = []
     for n_components in range(1, max_components + 1):
-        _, _, _, _, log_likelihood = expectation_maximization_MOG_fit(dataset, n_components, 1000, 1e-6)
-        k = n_components * 2 + (n_components - 1) # Number of parameters of the MOG, 2 for each gaussian component (mean, variance) plus (n_components - 1) for the priors (the last can be otained by the others)
+        _, _, _, _, log_likelihood = expectation_maximization_MOG_fit(dataset, n_components, 2000, 1e-6) # Care for computational time! Running EM algorithm until convergnece at each cycle
+        k = n_components * 3 # Number of parameters of the MOG, 3 for each gaussian component (weight, mean, variance)
         bic = (-2 * log_likelihood) + (k * np.log(len(dataset)))
         bic_values.append(bic)
     optimal_n_components = np.argmin(bic_values) + 1
     return optimal_n_components, bic_values 
     
-optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10) # Check only up to 10 (execute time already of ~ 1 min, going to 15 or 20 slows the script very much)
+optimal_n_components, bic_values = BIC_method_MOG(detrended_data, 10) # Check only up to 10 (execute time already of ~ 1-2 minutes, going to 15 or 20 slows the script very much)
 
 print(f"\nOptimal number of Gaussian components by the BIC method: {optimal_n_components}")
 
 plt.figure(figsize=(12, 7))
 plt.plot(range(1, len(bic_values) + 1), bic_values, 'o-')
-plt.xlabel('Number of Gaussian components')
+plt.xlabel('N (Number of Gaussian components)')
 plt.ylabel('BIC value')
 plt.grid(True)
 plt.show(block=False)
