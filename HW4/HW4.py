@@ -1,111 +1,118 @@
 # Davide Martini [257016]
 # Giulio Spaliviero [258789]
-import random
 
+import random
 import numpy as np
-import matplotlib.pyplot as plt
-from scipy import stats as st
-from scipy.ndimage import fourier_ellipsoid
 
 np.random.seed(76) # Reproducibility, change for a different random realization
 
-# Events
-EVENT_ARRIVAL = "ARRIVAL"
-EVENT_DEPARTURE = "DEPARTURE"
-EVENT_START = "START"
-EVENT_END = "END"
+# Event types
+ARRIVAL = "ARRIVAL"
+DEPARTURE = "DEPARTURE"
+START = "START"
+END = "END"
 
-# EVENT class
+# Event structure with type and timestamp
 class Event:
-    def __init__(self, event_type, timestamp):
-        self.type = event_type
-        self.time = timestamp
+    def __init__(self, typ, t):
+        self.type = typ
+        self.time = t
         self.next = None
 
-def event_list_insertion(fel_head, new_event):
-    if fel_head is None or new_event.time < fel_head.time:
-        new_event.next = fel_head
+# Insert a new event in the FEL while maintain chronological order
+def ins_event(head, new_event):
+    if head is None or new_event.time < head.time:
+        new_event.next = head
         return new_event
-    current = fel_head
-    while current.next is not None and current.next.time < new_event.time:
-        current = current.next
-    new_event.next = current.next
-    current.next = new_event
-    return fel_head
+    cur = head
+    while cur.next is not None and cur.next.time < new_event.time:
+        cur = cur.next
+    new_event.next = cur.next
+    cur.next = new_event
+    return head
 
-# Parameters
-arrival_rate = 1.0
-service_rate = 2.0
-simulation_duration = 100.0
+# M/M/1 system function
+def mm1_sim(lmbd, mu, dur):
+    # Simulation state variables
+    srv_busy = False
+    waiting_q = []
+    event_list_head = None
+    cur_time = 0.0
 
-# Simulation variables
-server_busy = False
-waiting_queue = []
-event_list_head = None
-current_time = 0.0
+    # Metrics for check performance
+    sum_wait_times = 0.0
+    num_packets = 0
+    integral_queue_len = 0.0
+    prev_evn_t = 0.0
+    t_srv_busy = 0.0
 
-sum_waiting_times = 0.0
-num_packets = 0
-integral_queue_len = 0.0
-last_event_time = 0.0
-time_server_busy = 0.0
+    # List of timestamps, packets in sys
+    packets_in_sys_over_t =[]
 
-event_list_head = event_list_insertion(event_list_head, Event(EVENT_START, 0.0))
-event_list_head = event_list_insertion(event_list_head, Event(EVENT_END, simulation_duration))
+    # Inizialization of the list
+    event_list_head = ins_event(event_list_head, Event(START, 0.0))
+    event_list_head = ins_event(event_list_head, Event(END, dur))
 
-# Main loop
-while event_list_head is not None:
-    current_event = event_list_head
-    event_list_head = event_list_head.next      # we advance the FEL
-    current_time = current_event.time
+    # Pop the next event from the FEL
+    while event_list_head is not None:
+        cur_event = event_list_head
+        event_list_head = event_list_head.next      # we advance the FEL
+        cur_time = cur_event.time
 
-    # Statistics updated for time averages (not fundamental)
-    time_elapsed = current_time - last_event_time
-    integral_queue_len += len(waiting_queue) * time_elapsed
-    if server_busy:
-        time_server_busy += time_elapsed
-    last_event_time = current_time
+        # Statistics updated for time averages (not fundamental)
+        delta_t = cur_time - prev_evn_t
+        integral_queue_len += len(waiting_q) * delta_t
+        if srv_busy:
+            t_srv_busy += delta_t
+        prev_evn_t = cur_time
 
-    if current_event.type == EVENT_START:
-        # Schedule the first packet arrival
-        time_next_arrival = random.expovariate(arrival_rate)
-        event_list_head = event_list_insertion(event_list_head, Event(EVENT_ARRIVAL, current_time + time_next_arrival))
+        # Track the number of packets in the system at cur_time
+        packets_in_sys = len(waiting_q) + (1 if srv_busy else 0)
+        packets_in_sys_over_t.append((cur_time, packets_in_sys))
 
-    elif current_event.type == EVENT_ARRIVAL:
-        if not server_busy:
-            # Serve packet immediately
-            server_busy = True
-            service_time = random.expovariate(service_rate)
-            event_list_head = event_list_insertion(event_list_head, Event(EVENT_DEPARTURE, current_time + service_time))
-        else:
-            waiting_queue.append(current_time)
+        if cur_event.type == START:
+            # Schedule the first packet arrival (t=0)
+            t_next_arr = random.expovariate(lmbd)
+            event_list_head = ins_event(event_list_head, Event(ARRIVAL, cur_time + t_next_arr))
 
-        time_next_arrival = random.expovariate(arrival_rate)
-        event_list_head = event_list_insertion(event_list_head, Event(EVENT_ARRIVAL, current_time + time_next_arrival))
+        elif cur_event.type == ARRIVAL:
+            if not srv_busy:
+                # Serve packet immediately if not busy
+                srv_busy = True
+                svc_t = random.expovariate(mu)
+                event_list_head = ins_event(event_list_head, Event(DEPARTURE, cur_time + svc_t))
+            else:
+                waiting_q.append(cur_time)      # packet in waiting queue
 
-    elif current_event.type == EVENT_DEPARTURE:
-        num_packets += 1
-        if len(waiting_queue) == 0:
-            server_busy = False
-        else:
-            # Get in queue
-            arrival_time = waiting_queue.pop(0)
-            waiting_time = current_time - arrival_time
-            sum_waiting_times += waiting_time
-            service_time = random.expovariate(service_rate)
-            event_list_head = event_list_insertion(event_list_head, Event(EVENT_DEPARTURE, current_time + service_time))
+            # Schedule next arrival
+            t_next_arr = random.expovariate(lmbd)
+            event_list_head = ins_event(event_list_head, Event(ARRIVAL, cur_time + t_next_arr))
 
-    elif current_event.type == EVENT_END:
-        break
+        elif cur_event.type == DEPARTURE:
+            num_packets += 1
+            if len(waiting_q) == 0:
+                srv_busy = False
+            else:
+                # Get in queue
+                arr_time = waiting_q.pop(0)
+                waiting_time = cur_time - arr_time
+                sum_wait_times += waiting_time
+                svc_t = random.expovariate(mu)
+                event_list_head = ins_event(event_list_head, Event(DEPARTURE, cur_time + svc_t))
 
+        elif cur_event.type == END:
+            break           # End of simulation
 
-average_queue_len = integral_queue_len / current_time
-average_waiting_time = sum_waiting_times / num_packets if num_packets > 0 else 0.0
-server_use = time_server_busy / current_time
+    # Final statistics
+    avg_q_len = integral_queue_len / cur_time
+    avg_wait_time = sum_wait_times / num_packets if num_packets > 0 else 0.0
+    util = t_srv_busy / cur_time
 
-# Results for the M/M/1 queue implementation
-print("Simulation results for the M/M/1 queue")
-print(f'Total packets served: {num_packets}')
-print(f'Average queue length: {average_queue_len:.3f}')
-print(f'Average waiting time in queue: {average_waiting_time:.3f} [sec]')
-print(f'Server utilization: {server_use:.3f}')
+    # Results for the M/M/1 queue implementation
+    return {
+        'num_packets': num_packets,
+        'average_queue_length': avg_q_len,
+        'average_waiting_time': avg_wait_time,
+        'server_utilization': util,
+        'packets_in_sys_over_t': packets_in_sys_over_t
+}
