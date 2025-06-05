@@ -1,118 +1,186 @@
 # Davide Martini [257016]
 # Giulio Spaliviero [258789]
 
-import random
 import numpy as np
+from scipy import stats as st
+import matplotlib.pyplot as plt
 
-np.random.seed(76) # Reproducibility, change for a different random realization
+#np.random.seed(76) # Reproducibility, change for a different random realization
 
-# Event types
-ARRIVAL = "ARRIVAL"
-DEPARTURE = "DEPARTURE"
-START = "START"
-END = "END"
+def discrete_event_simulator_MM1(arrival_rate, service_rate, simulation_time): 
 
-# Event structure with type and timestamp
-class Event:
-    def __init__(self, typ, t):
-        self.type = typ
-        self.time = t
-        self.next = None
+    # State variables
+    current_time = 0.0
+    server_busy = False
+    queue = []  # Array of arrival times of packets in queue, the number of pkts in queue -> len(queue)
+    
+    event_list = [] # List of next scheduled events, each event is an array [time, event_type]
+    # event_type can be: "start, "arrival", "departure", "end"
 
-# Insert a new event in the FEL while maintain chronological order
-def ins_event(head, new_event):
-    if head is None or new_event.time < head.time:
-        new_event.next = head
-        return new_event
-    cur = head
-    while cur.next is not None and cur.next.time < new_event.time:
-        cur = cur.next
-    new_event.next = cur.next
-    cur.next = new_event
-    return head
+    # Metric variables
+    total_waiting_time = 0.0 # Total time spent by all packet in the server (sum of waiting time of all packets that gets served)
+    number_packets_served = 0 # Total number of packets served
+    server_busy_time = 0.0 # Time spend by the server serving packets
+    queue_length_time = 0 # Incremental length of the queue over time (length = number of packets waiting in the queue)
+    packets_in_system_count = [] # Packets in system over time
+    packets_in_system_time = 0 # Incremental count of packets in the system over time
+    packets_in_system_running_average = [] # Average packets in the system over time - FOR INITIALIZIATION BIAS ANALYSIS
+    event_count = 0
 
-# M/M/1 system function
-def mm1_sim(lmbd, mu, dur):
-    # Simulation state variables
-    srv_busy = False
-    waiting_q = []
-    event_list_head = None
-    cur_time = 0.0
 
-    # Metrics for check performance
-    sum_wait_times = 0.0
-    num_packets = 0
-    integral_queue_len = 0.0
-    prev_evn_t = 0.0
-    t_srv_busy = 0.0
+    # Add the start and the end of simulation
+    event_list.append([0, "start"])
+    event_list.append([simulation_time, "end"])
+    
+    # Simulation
+    while len(event_list) > 0:
+       
+        event_list.sort(key=lambda event: event[0]) # Sort the events based on their time, for maintaining the chronological order 
+        
+        current_event = event_list.pop(0) # Take the next event from the first of the list
+        event_time = current_event[0]
+        event_type = current_event[1]
+        
+        # Update statistics related to time BEFORE the system state
+        time_difference = event_time - current_time
 
-    # List of timestamps, packets in sys
-    packets_in_sys_over_t =[]
+        queue_length_time += len(queue) * time_difference
 
-    # Inizialization of the list
-    event_list_head = ins_event(event_list_head, Event(START, 0.0))
-    event_list_head = ins_event(event_list_head, Event(END, dur))
+        if server_busy == True:
+            server_busy_time += time_difference
+        
+        packets_in_system = len(queue)
+        if server_busy == True:
+            packets_in_system += 1 # Packets in the system = those in queue + those currently in service (1 max for MM1 queue)
+        packets_in_system_count.append([current_time, packets_in_system])
+        
+        packets_in_system_time += packets_in_system * time_difference
 
-    # Pop the next event from the FEL
-    while event_list_head is not None:
-        cur_event = event_list_head
-        event_list_head = event_list_head.next      # we advance the FEL
-        cur_time = cur_event.time
+        if current_time > 0: 
+            running_average = packets_in_system_time / current_time
+            packets_in_system_running_average.append([current_time, running_average])
 
-        # Statistics updated for time averages (not fundamental)
-        delta_t = cur_time - prev_evn_t
-        integral_queue_len += len(waiting_q) * delta_t
-        if srv_busy:
-            t_srv_busy += delta_t
-        prev_evn_t = cur_time
+        # Update the system state
+        current_time = event_time
 
-        # Track the number of packets in the system at cur_time
-        packets_in_sys = len(waiting_q) + (1 if srv_busy else 0)
-        packets_in_sys_over_t.append((cur_time, packets_in_sys))
-
-        if cur_event.type == START:
-            # Schedule the first packet arrival (t=0)
-            t_next_arr = random.expovariate(lmbd)
-            event_list_head = ins_event(event_list_head, Event(ARRIVAL, cur_time + t_next_arr))
-
-        elif cur_event.type == ARRIVAL:
-            if not srv_busy:
-                # Serve packet immediately if not busy
-                srv_busy = True
-                svc_t = random.expovariate(mu)
-                event_list_head = ins_event(event_list_head, Event(DEPARTURE, cur_time + svc_t))
+        if event_type == "start":
+            next_arrival_time = np.random.exponential(1 / arrival_rate)  # Schedule the first arrival after the start or else nothing happens
+            event_list.append([current_time + next_arrival_time, "arrival"])
+            
+        elif event_type == "arrival":
+            event_count += 1
+            if server_busy == False:
+                server_busy = True
+                service_time = np.random.exponential(1 / service_rate)
+                event_list.append([current_time + service_time, "departure"])
             else:
-                waiting_q.append(cur_time)      # packet in waiting queue
-
-            # Schedule next arrival
-            t_next_arr = random.expovariate(lmbd)
-            event_list_head = ins_event(event_list_head, Event(ARRIVAL, cur_time + t_next_arr))
-
-        elif cur_event.type == DEPARTURE:
-            num_packets += 1
-            if len(waiting_q) == 0:
-                srv_busy = False
+                queue.append(current_time)
+            next_arrival_time = np.random.exponential(1 / arrival_rate)
+            event_list.append([current_time + next_arrival_time, "arrival"])
+            
+            
+        elif event_type == "departure":
+            event_count += 1
+            number_packets_served += 1
+            if len(queue) == 0:
+                server_busy = False
             else:
-                # Get in queue
-                arr_time = waiting_q.pop(0)
-                waiting_time = cur_time - arr_time
-                sum_wait_times += waiting_time
-                svc_t = random.expovariate(mu)
-                event_list_head = ins_event(event_list_head, Event(DEPARTURE, cur_time + svc_t))
+                packet_arrival_time = queue.pop(0)  # Take first from queue
+                waiting_time = current_time - packet_arrival_time
+                total_waiting_time =+ waiting_time # da aggiustare?
+                
+                # Schedule departure of this packet
+                service_time = np.random.exponential(1.0 / service_rate)
+                event_list.append([current_time + service_time, "departure"])
+                
+        elif event_type == "end":
+            break
+    
+    # Compute metrics, current_time is always simulation_time
+    average_packets_queue = queue_length_time / current_time
 
-        elif cur_event.type == END:
-            break           # End of simulation
+    if number_packets_served > 0:
+        average_waiting_time = total_waiting_time / number_packets_served
+    else:
+        average_waiting_time = 0
 
-    # Final statistics
-    avg_q_len = integral_queue_len / cur_time
-    avg_wait_time = sum_wait_times / num_packets if num_packets > 0 else 0.0
-    util = t_srv_busy / cur_time
+    server_utilization = server_busy_time / current_time
 
-    # Results for the M/M/1 queue implementation
-    return {
-        'num_packets': num_packets,
-        'average_queue_length': avg_q_len,
-        'average_waiting_time': avg_wait_time,
-        'server_utilization': util,
-        'packets_in_sys_over_t': packets_in_sys_over_t
-}
+    average_packets_in_system = packets_in_system_time / current_time 
+
+    return number_packets_served, average_packets_queue, average_waiting_time, server_utilization, packets_in_system_count, average_packets_in_system, packets_in_system_running_average, event_count
+
+
+def initialization_bias_analyzer(arrival_rate, service_rate, simulation_time):
+
+    _, _, _, _, _, _, packets_in_system_running_average, _ = discrete_event_simulator_MM1(arrival_rate, service_rate, simulation_time)
+    time = np.array(packets_in_system_running_average)[:, 0]
+    moving_average = np.array(packets_in_system_running_average)[:, 1]
+
+    rho = arrival_rate / service_rate
+    theoretical_avg_packets = rho / (1 - rho)
+
+    plt.figure(figsize=(10, 6))
+    plt.plot(time, moving_average)
+    plt.axhline(y=theoretical_avg_packets, color='red', linestyle='--', label='Theoretical average at convergence')
+    plt.xlabel('t')
+    plt.ylabel('Instantaneous average number of packets in the system')
+    plt.grid(visible=True)
+    plt.title(f"Initialization bias analysis ρ = {rho}")
+    plt.legend()
+    plt.show()
+
+    return 0
+
+
+
+# EX1 QUESTION1
+
+utilization_factors = [0.2, 0.4, 0.5, 0.75, 0.9, 0.95, 0.99]
+plot = []
+print(f"\nAVERAGE NUMBER OF PACKETS IN THE SYSTEM - INDIPENDENT REPLICATIONS\n")
+print("-" * 100)
+
+for i in range(len(utilization_factors)):
+    rho = utilization_factors[i]
+    service_rate = 1.0 # The higher -> higher arrival rate (for same fixed rho) -> more arrivals for time unit -> more events for fixed sim time (heavier/longer simulation)
+    arrival_rate = rho * service_rate
+    simulation_time = 100000.0
+
+    theoretical_avg_packets = rho / (1 - rho)
+
+    #Indipendent replications
+    n_replications = 20
+    average_packets_in_system_list = []
+    confidence = 0.95
+    eta = st.t.ppf((1 + confidence) / 2, n_replications - 1)
+
+    initialization_bias_analyzer(arrival_rate, service_rate, simulation_time)
+
+    for _ in range(n_replications):
+        np.random.seed(np.random.randint(1, 1000))
+        number_packets_served, average_packets_queue, average_waiting_time, server_utilization, packets_in_system_count, average_packets_in_system, packets_in_system_running_average, event_count = discrete_event_simulator_MM1(arrival_rate, service_rate, simulation_time)
+        average_packets_in_system_list.append(average_packets_in_system)
+
+    ir_average_packets_in_system = np.mean(average_packets_in_system_list)
+    ir_variance_packets_in_system = np.var(average_packets_in_system_list, ddof=1)
+    confidence_semi_interval = eta * np.sqrt(ir_variance_packets_in_system / n_replications)
+
+    plot.append(ir_variance_packets_in_system)
+
+    print(f"Arrival rate λ: {arrival_rate}, Service rate μ: {service_rate}, Utilization factor ρ: {rho}")
+    print(f"Theoretical average packets in system at convergence: {theoretical_avg_packets:.5f}")
+    print(f"Average packets in the system obtained with simulation ({n_replications} replications): {ir_average_packets_in_system:.5f} ± {confidence_semi_interval:.5f} [confidence {confidence*100}%]")
+    print(f"event count: {event_count}")
+    print("-" * 100)
+
+
+plt.figure(figsize=(10, 6))
+plt.plot(utilization_factors, plot)
+plt.xlabel('ρ')
+plt.ylabel('Var(N) [dB]')
+plt.yscale('log')
+plt.grid(visible=True)
+plt.show()
+
+
