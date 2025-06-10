@@ -65,6 +65,7 @@ def control_variate_estimator(traversal_times, queue_lengths_at_arrival, utiliza
 def post_stratification_estimator(traversal_times, queue_lengths_at_arrival):
     x = np.array(traversal_times) # Metric we want to compute the mean of
     queue_lengths_at_arrival = np.array(queue_lengths_at_arrival)
+    n = len(x)
     stratums = np.arange(0, np.max(queue_lengths_at_arrival)+1, 1, dtype=int)
     
     stratum_means = []
@@ -75,7 +76,7 @@ def post_stratification_estimator(traversal_times, queue_lengths_at_arrival):
         mask = (queue_lengths_at_arrival == i) 
         stratum_samples = x[mask]
         stratum_count = len(stratum_samples)
-        stratum_prob_estimation.append(stratum_count / len(x))
+        stratum_prob_estimation.append(stratum_count / n)
         if stratum_count > 1:
             stratum_means.append(np.mean(stratum_samples))
             stratum_variances.append(np.var(stratum_samples, ddof=1))

@@ -162,7 +162,7 @@ def initialization_bias_analyzer_avg_packets(arrival_rate, service_rate, simulat
 if __name__ == "__main__": # So it doesnt execute when imported in HW4_EX2
     utilization_factors = [0.2, 0.4, 0.5, 0.75, 0.9, 0.95, 0.99]
     truncation_times = [100, 250, 500, 2000, 2000, 20000 ,20000]
-    plot = []
+    plot_var_N = []
     print(f"\nAVERAGE NUMBER OF PACKETS IN THE SYSTEM - INDIPENDENT REPLICATIONS\n")
     print("-" * 100)
 
@@ -186,16 +186,17 @@ if __name__ == "__main__": # So it doesnt execute when imported in HW4_EX2
 
         initialization_bias_analyzer_avg_packets(arrival_rate, service_rate, simulation_time)
 
-        for _ in range(n_replications):
+        for i in range(n_replications):
             np.random.seed(np.random.randint(1, 1000))
             _, average_packets_in_system,packets_in_system_running_average, event_count, _, _ = discrete_event_simulator_MM1(arrival_rate, service_rate, simulation_time, truncation_time)
             average_packets_in_system_list.append(average_packets_in_system)
+
 
         ir_average_packets_in_system = np.mean(average_packets_in_system_list)
         ir_variance_estimator = np.var(average_packets_in_system_list, ddof=1)
         confidence_semi_interval = eta * np.sqrt(ir_variance_estimator / n_replications)
 
-        plot.append(ir_variance_estimator)
+        plot_var_N.append(ir_variance_estimator)
 
         print(f"Arrival rate λ: {arrival_rate}, Service rate μ: {service_rate:.2f}, Utilization factor ρ: {rho}")
         print(f"Theoretical average packets in system at convergence: {theoretical_avg_packets:.5f}")
@@ -204,7 +205,7 @@ if __name__ == "__main__": # So it doesnt execute when imported in HW4_EX2
         print("-" * 100)
 
     plt.figure(figsize=(10, 6))
-    plt.plot(utilization_factors, plot)
+    plt.plot(utilization_factors, plot_var_N)
     plt.xlabel('ρ')
     plt.ylabel('Var(N) [dB]')
     plt.yscale('log')
