@@ -1,440 +1,478 @@
 # Davide Martini [257016]
 # Giulio Spaliviero [258789]
+# Exercise 2: Estimating Average Packet Traversal Time with Variance Reduction
 
 import numpy as np
+from scipy import stats as st
 import matplotlib.pyplot as plt
-from collections import deque
-import heapq
 
-np.random.seed(76) # Reproducibility, change for a different random realization
 
-class Event:
-    """Classe per rappresentare un evento nel simulatore"""
-    def __init__(self, time, event_type, packet_id=None):
-        self.time = time
-        self.event_type = event_type  # 'arrival' o 'departure'
-        self.packet_id = packet_id
+def discrete_event_simulator_MM1_with_traversal(arrival_rate, service_rate, simulation_time, truncation_time):
     
-    def __lt__(self, other):
-        return self.time < other.time
+    # State variables
+    current_time = 0.0
+    server_busy = False
+    queue = []  # Array of arrival times of packets in queue
+    
+    event_list = [] # List of next scheduled events
+    
+    # Metrics for traversal time analysis (after truncation)
+    traversal_times = []  # List of traversal times for packets that depart after truncation
+    queue_lengths_at_arrival = []  # Queue length when each packet (that departs after truncation) arrived
+    packets_info = []  # Store [arrival_time, queue_length_at_arrival] for packets in system
+    
+    # Original metrics
+    server_busy_time_all = 0.0
+    queue_length_time_all = 0
+    packets_in_system_time_all = 0
+    
+    total_waiting_time = 0.0
+    number_packets_served = 0
+    server_busy_time = 0.0
+    queue_length_time = 0
+    packets_in_system_time = 0
+    
+    packets_in_system_count = []
+    packets_in_system_running_average = []
+    event_count = 0
+    
+    truncation_time_reached = False
+    server_busy_time_at_truncation = 0.0
+    queue_length_time_at_truncation = 0.0
+    packets_in_system_time_at_truncation = 0.0
 
-class MM1Simulator:
-    """Simulatore per sistema M/M/1"""
+    # Add start and end events
+    event_list.append([0, "start"])
+    event_list.append([simulation_time, "end"])
     
-    def __init__(self, arrival_rate, service_rate):
-        self.arrival_rate = arrival_rate  # λ
-        self.service_rate = service_rate  # μ
+    # Simulation loop
+    while len(event_list) > 0:
+        event_list.sort(key=lambda event: event[0])
         
-        # Verifica che μ > λ per stabilità
-        if service_rate <= arrival_rate:
-            raise ValueError("Il tasso di servizio deve essere maggiore del tasso di arrivo per stabilità")
+        current_event = event_list.pop(0)
+        event_time = current_event[0]
+        event_type = current_event[1]
         
-        # Stato del sistema
-        self.current_time = 0.0
-        self.queue = deque()  # Coda FIFO
-        self.server_busy = False
-        self.packet_in_service = None
+        # Update statistics
+        time_difference = event_time - current_time
+        queue_length_time_all += len(queue) * time_difference
+
+        if server_busy:
+            server_busy_time_all += time_difference
         
-        # Lista degli eventi ordinata per tempo
-        self.event_list = []
-        
-        # Statistiche
-        self.packet_counter = 0
-        self.completed_packets = []
-        self.queue_length_over_time = []
-        self.time_points = []
-        
-        # Per calcolo numero medio di pacchetti nel sistema
-        self.total_packets_time = 0.0
-        self.last_change_time = 0.0
-        self.current_packets_in_system = 0
-    
-    def generate_interarrival_time(self):
-        """Genera tempo tra arrivi (esponenziale)"""
-        return np.random.exponential(1.0 / self.arrival_rate)
-    
-    def generate_service_time(self):
-        """Genera tempo di servizio (esponenziale)"""
-        return np.random.exponential(1.0 / self.service_rate)
-    
-    def schedule_event(self, event):
-        """Inserisce un evento nella lista ordinata"""
-        heapq.heappush(self.event_list, event)
-    
-    def update_statistics(self):
-        """Aggiorna le statistiche del sistema"""
-        time_elapsed = self.current_time - self.last_change_time
-        self.total_packets_time += self.current_packets_in_system * time_elapsed
-        self.last_change_time = self.current_time
-        
-        # Registra lunghezza coda
-        self.queue_length_over_time.append(len(self.queue) + (1 if self.server_busy else 0))
-        self.time_points.append(self.current_time)
-    
-    def handle_arrival(self, event):
-        """Gestisce l'arrivo di un pacchetto"""
-        self.update_statistics()
-        
-        packet_id = event.packet_id
-        arrival_time = self.current_time
-        
-        if not self.server_busy:
-            # Server libero: inizia immediatamente il servizio
-            self.server_busy = True
-            self.packet_in_service = {'id': packet_id, 'arrival_time': arrival_time}
+        packets_in_system = len(queue) + (1 if server_busy else 0)
+        packets_in_system_count.append([current_time, packets_in_system])
+        packets_in_system_time_all += packets_in_system * time_difference
+
+        if current_time > 0:
+            running_average = packets_in_system_time_all / current_time
+            packets_in_system_running_average.append([current_time, running_average])
+
+        # Truncation time check
+        if not truncation_time_reached and event_time >= truncation_time:
+            truncation_time_reached = True
+            time_to_truncation = truncation_time - current_time
             
-            # Programma la partenza
-            service_time = self.generate_service_time()
-            departure_event = Event(self.current_time + service_time, 'departure', packet_id)
-            self.schedule_event(departure_event)
+            server_busy_time_at_truncation = server_busy_time_all
+            if server_busy:
+                server_busy_time_at_truncation += time_to_truncation
+                
+            queue_length_time_at_truncation = queue_length_time_all + len(queue) * time_to_truncation
+            packets_in_system_time_at_truncation = packets_in_system_time_all + packets_in_system * time_to_truncation
+
+        current_time = event_time
+
+        if event_type == "start":
+            next_arrival_time = np.random.exponential(1 / arrival_rate)
+            event_list.append([current_time + next_arrival_time, "arrival"])
+            
+        elif event_type == "arrival":
+            event_count += 1
+            current_queue_length = len(queue)
+            
+            if not server_busy:
+                server_busy = True
+                service_time = np.random.exponential(1 / service_rate)
+                event_list.append([current_time + service_time, "departure"])
+                # Store packet info for the packet that goes directly to service
+                packets_info.append([current_time, current_queue_length])
+            else:
+                queue.append(current_time)
+                # Store packet info for the packet that goes to queue
+                packets_info.append([current_time, current_queue_length])
+            
+            next_arrival_time = np.random.exponential(1 / arrival_rate)
+            event_list.append([current_time + next_arrival_time, "arrival"])
+            
+        elif event_type == "departure":
+            event_count += 1
+            
+            # Find the packet info for the departing packet
+            if packets_info:
+                packet_arrival_time, queue_length_at_arrival = packets_info.pop(0)
+                traversal_time = current_time - packet_arrival_time
+                
+                # Only record data for packets that depart after truncation time
+                if current_time >= truncation_time:
+                    traversal_times.append(traversal_time)
+                    queue_lengths_at_arrival.append(queue_length_at_arrival)
+                    number_packets_served += 1
+            
+            if len(queue) == 0:
+                server_busy = False
+            else:
+                packet_arrival_time = queue.pop(0)
+                waiting_time = current_time - packet_arrival_time
+                
+                if current_time >= truncation_time:
+                    total_waiting_time += waiting_time
+                
+                service_time = np.random.exponential(1.0 / service_rate)
+                event_list.append([current_time + service_time, "departure"])
+                
+        elif event_type == "end":
+            break
+    
+    # Compute final metrics
+    effective_time = current_time - truncation_time
+    
+    if effective_time > 0:
+        server_busy_time = server_busy_time_all - server_busy_time_at_truncation
+        queue_length_time = queue_length_time_all - queue_length_time_at_truncation
+        packets_in_system_time = packets_in_system_time_all - packets_in_system_time_at_truncation
+        
+        average_packets_queue = queue_length_time / effective_time
+        server_utilization = server_busy_time / effective_time
+        average_packets_in_system = packets_in_system_time / effective_time
+    else:
+        average_packets_queue = 0
+        server_utilization = 0
+        average_packets_in_system = 0
+
+    if number_packets_served > 0:
+        average_waiting_time = total_waiting_time / number_packets_served
+    else:
+        average_waiting_time = 0
+
+    return (number_packets_served, average_packets_queue, average_waiting_time, 
+            server_utilization, packets_in_system_count, average_packets_in_system, 
+            packets_in_system_running_average, event_count, traversal_times, queue_lengths_at_arrival)
+
+
+def naive_estimator(traversal_times):
+    """
+    Naive estimator: simple sample mean of traversal times
+    """
+    if len(traversal_times) == 0:
+        return 0, 0
+    
+    mean_traversal = np.mean(traversal_times)
+    variance_traversal = np.var(traversal_times, ddof=1)
+    
+    return mean_traversal, variance_traversal
+
+
+def control_variate_estimator(traversal_times, queue_lengths_at_arrival, rho):
+    """
+    Control variate using number of packets in queue as control variable
+    The control variable is the queue length when each packet arrives
+    """
+    if len(traversal_times) == 0 or len(queue_lengths_at_arrival) == 0:
+        return 0, 0, 0
+    
+    X = np.array(traversal_times)  # Primary variable (traversal times)
+    Y = np.array(queue_lengths_at_arrival)  # Control variable (queue lengths at arrival)
+    
+    # Theoretical expected value of control variable
+    # E[queue length] = rho^2 / (1 - rho) for MM1 queue
+    mu_Y = (rho**2) / (1 - rho)
+    
+    # Sample means
+    X_bar = np.mean(X)
+    Y_bar = np.mean(Y)
+    
+    # Covariance and variance calculations
+    cov_XY = np.cov(X, Y)[0, 1]
+    var_Y = np.var(Y, ddof=1)
+    var_X = np.var(X, ddof=1)
+    
+    # Optimal control coefficient
+    if var_Y > 0:
+        c_optimal = cov_XY / var_Y
+    else:
+        c_optimal = 0
+    
+    # Control variate estimator
+    X_cv = X_bar - c_optimal * (Y_bar - mu_Y)
+    
+    # Variance of control variate estimator
+    if var_Y > 0:
+        var_X_cv = var_X * (1 - (cov_XY**2) / (var_X * var_Y))
+    else:
+        var_X_cv = var_X
+    
+    # Variance reduction factor
+    variance_reduction = var_X / var_X_cv if var_X_cv > 0 else 1
+    
+    return X_cv, var_X_cv, variance_reduction
+
+
+def post_stratification_estimator(traversal_times, queue_lengths_at_arrival, rho, max_stratum=10):
+    """
+    Post-stratification where strata are defined by queue length at arrival
+    """
+    if len(traversal_times) == 0 or len(queue_lengths_at_arrival) == 0:
+        return 0, 0, 0
+    
+    X = np.array(traversal_times)
+    strata = np.array(queue_lengths_at_arrival)
+    
+    # Limit strata to avoid empty strata
+    strata = np.minimum(strata, max_stratum)
+    
+    # Theoretical probabilities for each stratum (geometric distribution)
+    # P(queue length = k) = rho^k * (1 - rho) for k = 0, 1, 2, ...
+    theoretical_probs = {}
+    for k in range(max_stratum + 1):
+        if k < max_stratum:
+            theoretical_probs[k] = (rho**k) * (1 - rho)
         else:
-            # Server occupato: aggiungi alla coda
-            self.queue.append({'id': packet_id, 'arrival_time': arrival_time})
-        
-        self.current_packets_in_system += 1
-        
-        # Programma il prossimo arrivo
-        next_arrival_time = self.current_time + self.generate_interarrival_time()
-        self.packet_counter += 1
-        next_arrival_event = Event(next_arrival_time, 'arrival', self.packet_counter)
-        self.schedule_event(next_arrival_event)
+            # Probability for stratum max_stratum and above
+            theoretical_probs[k] = rho**max_stratum
     
-    def handle_departure(self, event):
-        """Gestisce la partenza di un pacchetto"""
-        self.update_statistics()
-        
-        # Registra il pacchetto completato
-        packet = self.packet_in_service
-        traversal_time = self.current_time - packet['arrival_time']
-        self.completed_packets.append({
-            'id': packet['id'],
-            'arrival_time': packet['arrival_time'],
-            'departure_time': self.current_time,
-            'traversal_time': traversal_time
-        })
-        
-        self.current_packets_in_system -= 1
-        
-        # Controlla se ci sono pacchetti in coda
-        if self.queue:
-            # Prendi il prossimo pacchetto dalla coda
-            next_packet = self.queue.popleft()
-            self.packet_in_service = next_packet
-            
-            # Programma la sua partenza
-            service_time = self.generate_service_time()
-            departure_event = Event(self.current_time + service_time, 'departure', next_packet['id'])
-            self.schedule_event(departure_event)
-        else:
-            # Nessun pacchetto in coda: server diventa libero
-            self.server_busy = False
-            self.packet_in_service = None
+    # Normalize theoretical probabilities
+    total_prob = sum(theoretical_probs.values())
+    for k in theoretical_probs:
+        theoretical_probs[k] /= total_prob
     
-    def run_simulation(self, max_time):
-        """Esegue la simulazione fino al tempo massimo"""
-        # Inizializza con il primo arrivo
-        first_arrival_time = self.generate_interarrival_time()
-        first_arrival_event = Event(first_arrival_time, 'arrival', 0)
-        self.schedule_event(first_arrival_event)
-        
-        while self.event_list and self.current_time < max_time:
-            # Prendi il prossimo evento
-            event = heapq.heappop(self.event_list)
-            
-            # Aggiorna il tempo corrente
-            self.current_time = event.time
-            
-            if self.current_time >= max_time:
-                break
-            
-            # Gestisci l'evento
-            if event.event_type == 'arrival':
-                self.handle_arrival(event)
-            elif event.event_type == 'departure':
-                self.handle_departure(event)
-        
-        # Aggiorna statistiche finali
-        self.update_statistics()
+    # Calculate sample means and counts for each stratum
+    stratum_means = {}
+    stratum_counts = {}
+    stratum_vars = {}
     
-    def get_average_packets_in_system(self):
-        """Calcola il numero medio di pacchetti nel sistema"""
-        if self.current_time > 0:
-            return self.total_packets_time / self.current_time
-        return 0
+    unique_strata = np.unique(strata)
+    total_samples = len(X)
     
-    def get_average_traversal_time(self):
-        """Calcola il tempo medio di attraversamento"""
-        if self.completed_packets:
-            return np.mean([p['traversal_time'] for p in self.completed_packets])
-        return 0
+    for k in unique_strata:
+        mask = (strata == k)
+        stratum_samples = X[mask]
+        stratum_counts[k] = len(stratum_samples)
+        stratum_means[k] = np.mean(stratum_samples)
+        stratum_vars[k] = np.var(stratum_samples, ddof=1) if len(stratum_samples) > 1 else 0
     
-    def get_theoretical_values(self):
-        """Calcola i valori teorici per il sistema M/M/1"""
-        rho = self.arrival_rate / self.service_rate  # Utilizzo del sistema
-        
-        # Numero medio di pacchetti nel sistema
-        avg_packets = rho / (1 - rho)
-        
-        # Tempo medio di attraversamento (Little's Law)
-        avg_traversal_time = 1 / (self.service_rate - self.arrival_rate)
-        
-        return {
-            'utilization': rho,
-            'avg_packets_in_system': avg_packets,
-            'avg_traversal_time': avg_traversal_time
-        }
+    # Post-stratified estimator
+    ps_estimate = 0
+    ps_variance = 0
+    
+    for k in unique_strata:
+        if k in theoretical_probs and stratum_counts[k] > 0:
+            weight = theoretical_probs[k]
+            ps_estimate += weight * stratum_means[k]
+            # Variance contribution from this stratum
+            ps_variance += (weight**2) * stratum_vars[k] / stratum_counts[k]
+    
+    # Calculate naive variance for comparison
+    naive_variance = np.var(X, ddof=1)
+    
+    # Variance reduction factor
+    variance_reduction = naive_variance / ps_variance if ps_variance > 0 else 1
+    
+    return ps_estimate, ps_variance, variance_reduction
 
-def exercise_1():
-    """Esercizio 1: Implementazione e test del simulatore M/M/1"""
-    print("=== ESERCIZIO 1: Simulatore M/M/1 ===")
+
+def run_traversal_time_analysis():
+    """
+    Main function to run the traversal time analysis with variance reduction techniques
+    """
     
-    # Parametri del sistema
-    lambda_rate = 1.0  # Tasso di arrivo
-    mu_rate = 2.0      # Tasso di servizio
+    print("EXERCISE 2: AVERAGE PACKET TRAVERSAL TIME ESTIMATION")
+    print("=" * 80)
     
-    print(f"Parametri: λ = {lambda_rate}, μ = {mu_rate}")
+    # Test parameters
+    utilization_factors = [0.2, 0.4, 0.5, 0.75, 0.9, 0.95]
+    n_replications = 30
+    confidence = 0.95
+    eta = st.t.ppf((1 + confidence) / 2, n_replications - 1)
     
-    # Crea e esegui il simulatore
-    simulator = MM1Simulator(lambda_rate, mu_rate)
-    simulation_time = 1000.0
+    results = []
     
-    print(f"Esecuzione simulazione per {simulation_time} unità di tempo...")
-    simulator.run_simulation(simulation_time)
+    for rho in utilization_factors:
+        print(f"\nUtilization factor ρ = {rho}")
+        print("-" * 50)
+        
+        arrival_rate = 10
+        service_rate = arrival_rate / rho
+        theoretical_traversal_time = 1 / (service_rate - arrival_rate)
+        
+        # Adjust simulation parameters based on utilization
+        simulation_time = 10000.0
+        truncation_time = 500
+        if rho > 0.9:
+            simulation_time *= 5
+            truncation_time *= 4
+        elif rho > 0.75:
+            simulation_time *= 2
+            truncation_time *= 2
+        
+        # Storage for replication results
+        naive_estimates = []
+        naive_variances = []
+        cv_estimates = []
+        cv_variances = []
+        cv_reductions = []
+        ps_estimates = []
+        ps_variances = []
+        ps_reductions = []
+        
+        # Run replications
+        for rep in range(n_replications):
+            np.random.seed(np.random.randint(1, 10000))
+            
+            # Run simulation
+            result = discrete_event_simulator_MM1_with_traversal(
+                arrival_rate, service_rate, simulation_time, truncation_time
+            )
+            
+            traversal_times = result[8]
+            queue_lengths_at_arrival = result[9]
+            
+            if len(traversal_times) > 0:
+                # Naive estimator
+                naive_mean, naive_var = naive_estimator(traversal_times)
+                naive_estimates.append(naive_mean)
+                naive_variances.append(naive_var)
+                
+                # Control variate estimator
+                cv_mean, cv_var, cv_reduction = control_variate_estimator(
+                    traversal_times, queue_lengths_at_arrival, rho
+                )
+                cv_estimates.append(cv_mean)
+                cv_variances.append(cv_var)
+                cv_reductions.append(cv_reduction)
+                
+                # Post-stratification estimator
+                ps_mean, ps_var, ps_reduction = post_stratification_estimator(
+                    traversal_times, queue_lengths_at_arrival, rho
+                )
+                ps_estimates.append(ps_mean)
+                ps_variances.append(ps_var)
+                ps_reductions.append(ps_reduction)
+        
+        # Calculate confidence intervals
+        if len(naive_estimates) > 0:
+            # Naive estimator results
+            naive_mean_est = np.mean(naive_estimates)
+            naive_mean_var = np.var(naive_estimates, ddof=1)
+            naive_ci = eta * np.sqrt(naive_mean_var / n_replications)
+            avg_naive_var = np.mean(naive_variances)
+            
+            # Control variate results
+            cv_mean_est = np.mean(cv_estimates)
+            cv_mean_var = np.var(cv_estimates, ddof=1)
+            cv_ci = eta * np.sqrt(cv_mean_var / n_replications)
+            avg_cv_var = np.mean(cv_variances)
+            avg_cv_reduction = np.mean(cv_reductions)
+            
+            # Post-stratification results
+            ps_mean_est = np.mean(ps_estimates)
+            ps_mean_var = np.var(ps_estimates, ddof=1)
+            ps_ci = eta * np.sqrt(ps_mean_var / n_replications)
+            avg_ps_var = np.mean(ps_variances)
+            avg_ps_reduction = np.mean(ps_reductions)
+            
+            # Store results
+            results.append({
+                'rho': rho,
+                'theoretical': theoretical_traversal_time,
+                'naive_mean': naive_mean_est,
+                'naive_ci': naive_ci,
+                'naive_var': avg_naive_var,
+                'cv_mean': cv_mean_est,
+                'cv_ci': cv_ci,
+                'cv_var': avg_cv_var,
+                'cv_reduction': avg_cv_reduction,
+                'ps_mean': ps_mean_est,
+                'ps_ci': ps_ci,
+                'ps_var': avg_ps_var,
+                'ps_reduction': avg_ps_reduction
+            })
+            
+            # Print results
+            print(f"Theoretical traversal time: {theoretical_traversal_time:.6f}")
+            print(f"Naive estimator: {naive_mean_est:.6f} ± {naive_ci:.6f}")
+            print(f"Control variate: {cv_mean_est:.6f} ± {cv_ci:.6f} (VR: {avg_cv_reduction:.2f})")
+            print(f"Post-stratification: {ps_mean_est:.6f} ± {ps_ci:.6f} (VR: {avg_ps_reduction:.2f})")
+            print(f"Variance reduction factors - CV: {avg_cv_reduction:.2f}, PS: {avg_ps_reduction:.2f}")
     
-    # Risultati simulazione
-    avg_packets_sim = simulator.get_average_packets_in_system()
-    avg_traversal_sim = simulator.get_average_traversal_time()
+    # Plot results
+    if results:
+        plot_results(results)
     
-    # Valori teorici
-    theoretical = simulator.get_theoretical_values()
+    return results
+
+
+def plot_results(results):
+    """
+    Plot comparison of estimators and variance reduction factors
+    """
+    rhos = [r['rho'] for r in results]
+    theoretical = [r['theoretical'] for r in results]
+    naive_means = [r['naive_mean'] for r in results]
+    cv_means = [r['cv_mean'] for r in results]
+    ps_means = [r['ps_mean'] for r in results]
+    cv_reductions = [r['cv_reduction'] for r in results]
+    ps_reductions = [r['ps_reduction'] for r in results]
     
-    print("\n--- Risultati ---")
-    print(f"Pacchetti completati: {len(simulator.completed_packets)}")
-    print(f"Numero medio di pacchetti nel sistema:")
-    print(f"  Simulazione: {avg_packets_sim:.4f}")
-    print(f"  Teorico: {theoretical['avg_packets_in_system']:.4f}")
-    print(f"  Errore relativo: {abs(avg_packets_sim - theoretical['avg_packets_in_system']) / theoretical['avg_packets_in_system'] * 100:.2f}%")
+    # Plot 1: Comparison of estimators
+    plt.figure(figsize=(12, 5))
     
-    print(f"\nTempo medio di attraversamento:")
-    print(f"  Simulazione: {avg_traversal_sim:.4f}")
-    print(f"  Teorico: {theoretical['avg_traversal_time']:.4f}")
-    print(f"  Errore relativo: {abs(avg_traversal_sim - theoretical['avg_traversal_time']) / theoretical['avg_traversal_time'] * 100:.2f}%")
-    
-    # Grafico dell'evoluzione del numero di pacchetti nel sistema
-    plt.figure(figsize=(12, 6))
     plt.subplot(1, 2, 1)
-    plt.plot(simulator.time_points[:1000], simulator.queue_length_over_time[:1000])
-    plt.xlabel('Tempo')
-    plt.ylabel('Pacchetti nel sistema')
-    plt.title('Evoluzione del numero di pacchetti nel sistema')
-    plt.grid(True)
-    
-    # Istogramma dei tempi di attraversamento
-    plt.subplot(1, 2, 2)
-    traversal_times = [p['traversal_time'] for p in simulator.completed_packets]
-    plt.hist(traversal_times, bins=50, density=True, alpha=0.7, label='Simulazione')
-    plt.axvline(theoretical['avg_traversal_time'], color='red', linestyle='--', label='Media teorica')
-    plt.xlabel('Tempo di attraversamento')
-    plt.ylabel('Densità')
-    plt.title('Distribuzione dei tempi di attraversamento')
+    plt.plot(rhos, theoretical, 'k-', label='Theoretical', linewidth=2)
+    plt.plot(rhos, naive_means, 'b--o', label='Naive estimator')
+    plt.plot(rhos, cv_means, 'r--s', label='Control variate')
+    plt.plot(rhos, ps_means, 'g--^', label='Post-stratification')
+    plt.xlabel('Utilization factor ρ')
+    plt.ylabel('Average traversal time')
+    plt.title('Comparison of Estimators')
     plt.legend()
-    plt.grid(True)
+    plt.grid(True, alpha=0.3)
+    
+    # Plot 2: Variance reduction factors
+    plt.subplot(1, 2, 2)
+    plt.plot(rhos, cv_reductions, 'r-o', label='Control variate')
+    plt.plot(rhos, ps_reductions, 'g-s', label='Post-stratification')
+    plt.axhline(y=1, color='k', linestyle='--', alpha=0.5, label='No reduction')
+    plt.xlabel('Utilization factor ρ')
+    plt.ylabel('Variance reduction factor')
+    plt.title('Variance Reduction Performance')
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.yscale('log')
     
     plt.tight_layout()
-    plt.show()
+    plt.show(block=False)
     
-    return simulator
+    # Plot 3: Variance comparison
+    plt.figure(figsize=(10, 6))
+    naive_vars = [r['naive_var'] for r in results]
+    cv_vars = [r['cv_var'] for r in results]
+    ps_vars = [r['ps_var'] for r in results]
+    
+    plt.plot(rhos, naive_vars, 'b-o', label='Naive estimator')
+    plt.plot(rhos, cv_vars, 'r-s', label='Control variate')
+    plt.plot(rhos, ps_vars, 'g-^', label='Post-stratification')
+    plt.xlabel('Utilization factor ρ')
+    plt.ylabel('Variance of traversal time estimate')
+    plt.title('Variance Comparison')
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.yscale('log')
+    plt.show(block=False)
 
-def exercise_2(simulator=None):
-    """Esercizio 2: Stima dei tempi di attraversamento con riduzione della varianza"""
-    print("\n=== ESERCIZIO 2: Stima tempi di attraversamento ===")
-    
-    # Parametri
-    lambda_rate = 1.0
-    mu_rate = 2.0
-    num_runs = 50  # Numero di simulazioni
-    simulation_time = 1000.0
-    
-    print(f"Esecuzione di {num_runs} simulazioni indipendenti...")
-    
-    # Stimatore naive
-    naive_estimates = []
-    
-    # Stimatore con controllo variabile (numero di pacchetti in coda)
-    control_variate_estimates = []
-    
-    # Post-stratificazione
-    stratified_estimates = []
-    
-    for run in range(num_runs):
-        # Nuova simulazione con seed diverso
-        np.random.seed(76 + run)
-        sim = MM1Simulator(lambda_rate, mu_rate)
-        sim.run_simulation(simulation_time)
-        
-        if len(sim.completed_packets) == 0:
-            continue
-        
-        # Stimatore naive
-        traversal_times = [p['traversal_time'] for p in sim.completed_packets]
-        naive_estimate = np.mean(traversal_times)
-        naive_estimates.append(naive_estimate)
-        
-        # Controllo variabile: usa il numero medio di pacchetti nel sistema
-        avg_packets = sim.get_average_packets_in_system()
-        theoretical_packets = (lambda_rate/mu_rate) / (1 - lambda_rate/mu_rate)
-        
-        # Coefficiente di controllo (stimato empiricamente)
-        beta = 0.5  # Questo dovrebbe essere ottimizzato
-        control_estimate = naive_estimate - beta * (avg_packets - theoretical_packets)
-        control_variate_estimates.append(control_estimate)
-        
-        # Post-stratificazione basata sul numero di pacchetti in coda
-        # Dividi i pacchetti in strati basati sul numero di pacchetti in coda all'arrivo
-        queue_lengths_at_arrival = []
-        for i, packet in enumerate(sim.completed_packets):
-            # Stima approssimativa della lunghezza della coda all'arrivo
-            queue_length = max(0, i % 5)  # Semplificazione
-            queue_lengths_at_arrival.append(queue_length)
-        
-        # Stratifica e calcola media pesata
-        strata = {}
-        for i, ql in enumerate(queue_lengths_at_arrival):
-            if ql not in strata:
-                strata[ql] = []
-            strata[ql].append(traversal_times[i])
-        
-        stratified_estimate = 0
-        total_weight = 0
-        for stratum, times in strata.items():
-            weight = len(times)
-            stratified_estimate += weight * np.mean(times)
-            total_weight += weight
-        
-        if total_weight > 0:
-            stratified_estimate /= total_weight
-            stratified_estimates.append(stratified_estimate)
-    
-    # Analisi dei risultati
-    theoretical_traversal = 1 / (mu_rate - lambda_rate)
-    
-    print("\n--- Confronto degli stimatori ---")
-    print(f"Valore teorico: {theoretical_traversal:.4f}")
-    
-    if naive_estimates:
-        print(f"\nStimatore naive:")
-        print(f"  Media: {np.mean(naive_estimates):.4f}")
-        print(f"  Varianza: {np.var(naive_estimates):.6f}")
-        print(f"  Errore quadratico medio: {np.mean([(x - theoretical_traversal)**2 for x in naive_estimates]):.6f}")
-    
-    if control_variate_estimates:
-        print(f"\nStimatore con controllo variabile:")
-        print(f"  Media: {np.mean(control_variate_estimates):.4f}")
-        print(f"  Varianza: {np.var(control_variate_estimates):.6f}")
-        print(f"  Errore quadratico medio: {np.mean([(x - theoretical_traversal)**2 for x in control_variate_estimates]):.6f}")
-        
-        # Riduzione della varianza
-        if naive_estimates:
-            variance_reduction = (np.var(naive_estimates) - np.var(control_variate_estimates)) / np.var(naive_estimates) * 100
-            print(f"  Riduzione della varianza: {variance_reduction:.2f}%")
-    
-    if stratified_estimates:
-        print(f"\nStimatore post-stratificato:")
-        print(f"  Media: {np.mean(stratified_estimates):.4f}")
-        print(f"  Varianza: {np.var(stratified_estimates):.6f}")
-        print(f"  Errore quadratico medio: {np.mean([(x - theoretical_traversal)**2 for x in stratified_estimates]):.6f}")
-    
-    # Grafico di confronto
-    plt.figure(figsize=(12, 8))
-    
-    plt.subplot(2, 2, 1)
-    if naive_estimates:
-        plt.hist(naive_estimates, bins=20, alpha=0.7, label='Naive')
-        plt.axvline(theoretical_traversal, color='red', linestyle='--', label='Teorico')
-        plt.xlabel('Stima tempo attraversamento')
-        plt.ylabel('Frequenza')
-        plt.title('Distribuzione stime - Stimatore Naive')
-        plt.legend()
-        plt.grid(True)
-    
-    plt.subplot(2, 2, 2)
-    if control_variate_estimates:
-        plt.hist(control_variate_estimates, bins=20, alpha=0.7, label='Control Variate', color='orange')
-        plt.axvline(theoretical_traversal, color='red', linestyle='--', label='Teorico')
-        plt.xlabel('Stima tempo attraversamento')
-        plt.ylabel('Frequenza')
-        plt.title('Distribuzione stime - Control Variate')
-        plt.legend()
-        plt.grid(True)
-    
-    plt.subplot(2, 2, 3)
-    if stratified_estimates:
-        plt.hist(stratified_estimates, bins=20, alpha=0.7, label='Stratified', color='green')
-        plt.axvline(theoretical_traversal, color='red', linestyle='--', label='Teorico')
-        plt.xlabel('Stima tempo attraversamento')
-        plt.ylabel('Frequenza')
-        plt.title('Distribuzione stime - Post-stratificato')
-        plt.legend()
-        plt.grid(True)
-    
-    plt.subplot(2, 2, 4)
-    # Confronto delle varianze
-    methods = []
-    variances = []
-    if naive_estimates:
-        methods.append('Naive')
-        variances.append(np.var(naive_estimates))
-    if control_variate_estimates:
-        methods.append('Control Variate')
-        variances.append(np.var(control_variate_estimates))
-    if stratified_estimates:
-        methods.append('Stratified')
-        variances.append(np.var(stratified_estimates))
-    
-    if methods:
-        plt.bar(methods, variances)
-        plt.ylabel('Varianza')
-        plt.title('Confronto delle varianze')
-        plt.xticks(rotation=45)
-        plt.grid(True, axis='y')
-    
-    plt.tight_layout()
-    plt.show()
-
-def main():
-    """Funzione principale per eseguire entrambi gli esercizi"""
-    print("Simulazione e Valutazione delle Prestazioni - Homework 4")
-    print("Sistema M/M/1 - Simulazione a Eventi Discreti")
-    print("=" * 60)
-    
-    # Esegui Esercizio 1
-    simulator = exercise_1()
-    
-    # Esegui Esercizio 2
-    exercise_2()
-    
-    print("\n=== ANALISI AGGIUNTIVA ===")
-    
-    # Test con diversi valori di λ e μ
-    print("\nTest di convergenza con diversi parametri:")
-    
-    lambda_values = [0.5, 1.0, 1.5]
-    mu_values = [2.0, 3.0, 4.0]
-    
-    for lam in lambda_values:
-        for mu in mu_values:
-            if mu > lam:  # Condizione di stabilità
-                sim = MM1Simulator(lam, mu)
-                sim.run_simulation(1000.0)
-                
-                theoretical = sim.get_theoretical_values()
-                simulated_avg = sim.get_average_traversal_time()
-                
-                error = abs(simulated_avg - theoretical['avg_traversal_time']) / theoretical['avg_traversal_time'] * 100
-                
-                print(f"λ={lam}, μ={mu}: Teorico={theoretical['avg_traversal_time']:.4f}, "
-                      f"Simulato={simulated_avg:.4f}, Errore={error:.2f}%")
 
 if __name__ == "__main__":
-    main()
-
+    # Run the analysis
+    results = run_traversal_time_analysis()
+    
+    # Keep plots open
+    plt.show()
